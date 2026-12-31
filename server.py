@@ -1,17 +1,16 @@
-# server.py - Multi-client chat SERVER (TCP)
-# CSC-203L Computer Networks Lab Project - Software House
+# server.py, Multi-client chat SERVER (TCP)
+# Computer Network (CN) Lab Project: Software House
 # X = 10, so the application port is 5000 + 10 = 5010
 
 import socket
 import threading
 import time
 
-HOST = "0.0.0.0"   # listen on every network card of this device (no change needed)
-PORT = 5010        # application port = 5000 + X
+HOST = "0.0.0.0"  
+PORT = 5010  # port = 5000 + X
 
-clients = {}                      # username -> connected socket
-clients_lock = threading.Lock()   # protects the dictionary (many threads use it)
-
+clients = {}
+clients_lock = threading.Lock()
 
 def log(text):
     """Print a line with the time, so the server window shows what happens."""
@@ -22,7 +21,7 @@ def get_local_ip():
     """Helper: find this device's IPv4 address on the current network."""
     try:
         s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        s.connect(("10.255.255.255", 1))   # nothing is sent; only picks the card
+        s.connect(("10.255.255.255", 1))
         ip = s.getsockname()[0]
         s.close()
         return ip
@@ -44,10 +43,10 @@ def read_line(conn, buffer):
     Returns (line, rest_of_buffer), or (None, buffer) if the client has gone."""
     while b"\n" not in buffer:
         data = conn.recv(1024)
-        if not data:                 # empty data = the client closed the connection
+        if not data:  # empty data = the client closed the connection
             return None, buffer
         buffer += data
-        if len(buffer) > 8192:       # protect the server from endless junk
+        if len(buffer) > 8192:  # protect the server from endless junk
             return None, buffer
     line, buffer = buffer.split(b"\n", 1)
     return line.decode("utf-8", errors="replace").strip(), buffer
@@ -85,7 +84,7 @@ def handle_client(conn, addr):
     username = None
     buffer = b""
     try:
-        # Step 1: the first message must be   JOIN <username>
+        # Step 1: the first message must be JOIN <username>
         while username is None:
             line, buffer = read_line(conn, buffer)
             if line is None:
@@ -117,11 +116,11 @@ def handle_client(conn, addr):
             cmd, _, rest = line.partition(" ")
             cmd = cmd.upper()
 
-            if cmd == "MSG":                         # message to everyone
+            if cmd == "MSG":  # message to everyone
                 if rest.strip():
                     log(f"{username}: {rest}")
                     broadcast(f"MSG {username} {rest}", exclude=username)
-            elif cmd == "PM":                        # private message
+            elif cmd == "PM": # private message
                 target, _, text = rest.partition(" ")
                 real, target_conn = find_user(target)
                 if not text.strip():
@@ -132,19 +131,19 @@ def handle_client(conn, addr):
                     send_line(target_conn, f"PM {username} {text}")
                     send_line(conn, f"INFO (private to {real}) {text}")
                     log(f"{username} -> {real} (private)")
-            elif cmd == "USERS":                     # list the online users
+            elif cmd == "USERS": # list the online users
                 with clients_lock:
                     names = ", ".join(sorted(clients))
                 send_line(conn, f"USERS {names}")
-            elif cmd == "PING":                      # used to measure round-trip time
+            elif cmd == "PING":   # used to measure round-trip time
                 send_line(conn, f"PONG {rest}")
-            elif cmd == "QUIT":                      # clean leave
+            elif cmd == "QUIT":   # clean leave
                 break
             else:
                 send_line(conn, "ERR Unknown command")
 
     except OSError:
-        pass          # client crashed or the network dropped: just clean up below
+        pass  # client crashed or the network dropped: just clean up below
     finally:
         if username:
             with clients_lock:
